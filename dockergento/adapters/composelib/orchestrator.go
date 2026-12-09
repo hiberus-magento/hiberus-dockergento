@@ -347,8 +347,7 @@ func (o Orchestrator) open(project core.Project, files core.ComposeFiles) (api.C
 	}
 
 	// Compose v5 no longer renders progress on its own: without an event processor it reports to
-	// progress.Noop, and `up` would print nothing. This is the auto branch of the compose CLI's
-	// selectEventProcessor (cmd/compose/compose.go), which is internal to its command package.
+	// progress.Noop, and `up` would print nothing at all.
 	service, err := compose.NewComposeService(docker, compose.WithEventProcessor(eventProcessor(docker)))
 	if err != nil {
 		return nil, nil, err
@@ -357,14 +356,37 @@ func (o Orchestrator) open(project core.Project, files core.ComposeFiles) (api.C
 	return service, loaded, nil
 }
 
-// eventProcessor renders progress to stderr the way `docker compose` does in auto mode: the full
-// terminal display when stderr is a terminal and ANSI is not off, plain lines otherwise.
+// eventProcessor renders Compose's progress on stderr, the full display or plain lines as
+// fullProgress decides. The choice is the compose CLI's selectEventProcessor, which lives in its
+// command package and cannot be called from here.
 func eventProcessor(docker command.Cli) api.EventProcessor {
-	if os.Getenv("COMPOSE_ANSI") != "never" && docker.Err().IsTerminal() {
+	ansi, _ := os.LookupEnv("COMPOSE_ANSI")
+
+	if fullProgress(ansi, docker.Err().IsTerminal()) {
 		return display.Full(docker.Err(), docker.Err(), false)
 	}
 
 	return display.Plain(docker.Err())
+}
+
+// fullProgress is whether progress is drawn as the full display, which redraws its lines in
+// place, rather than written as plain lines one after the other.
+//
+// Automatic means "is stderr a terminal", and `COMPOSE_ANSI` overrides it both ways: never is
+// plain lines even on a terminal, and always is the full display even through a pipe — which is
+// what someone sets it for, a CI log or a `script` session that renders escape sequences. That is
+// how the compose CLI decided it up to v2, the version hm 2.0 shipped and its users know. Compose
+// v5's own CLI keeps plain lines off a terminal even with always unless --progress=tty is also
+// given; hm has no --progress, so always would otherwise have no effect on progress at all.
+func fullProgress(ansi string, terminal bool) bool {
+	switch ansi {
+	case formatter.Never:
+		return false
+	case formatter.Always:
+		return true
+	default:
+		return terminal
+	}
 }
 
 // cli is the Docker CLI Compose runs on, initialised as the `docker` command initialises itself.
