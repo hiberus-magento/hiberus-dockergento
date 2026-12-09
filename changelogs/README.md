@@ -16,7 +16,7 @@ Changelogs include:
 
 ## Versions
 
-- [v2.0.1](v2.0.1.md) - unreleased - Security update: built with Go 1.26 and patched dependencies
+- [v2.0.1](v2.0.1.md) - 2026-12-09 - Security update: built with Go 1.26 and patched dependencies
 - [v2.0.0](v2.0.0.md) - 2026-12-09 - The tool stops being a shell script: a Go binary that speaks to Docker through the SDK
 - [v1.7.0](v1.7.0.md) - not released, folded into 2.0.0 - Global proxy, worktree environments, MCP, database templates and agent tooling
 - [v1.6.0](v1.6.0.md) - not released, folded into 2.0.0 - Derived project names, named database copies, mail catcher choice and a first-day admin
