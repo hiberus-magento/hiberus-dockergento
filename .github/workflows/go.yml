@@ -50,9 +50,15 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          # 1.26 because go.mod asks for it (OpenTelemetry 1.47 declares it) and because 1.25 no
-          # longer receives security fixes. Only building needs it; the binary runs anywhere.
-          go-version: "1.26"
+          # The version go.mod declares, 1.26.11 since Compose v5.8 requires it, read from there
+          # rather than repeated here. "1.26" was a floor in name only: setup-go settles it with
+          # whatever 1.26 patch the runner already has cached, which can be older than what go.mod
+          # needs, and the build would then stop to download the right toolchain or fail. With a
+          # patch version in go.mod, setup-go installs exactly that one, so CI builds, tests and
+          # releases with the same Go as `go build` here, and moving to the next patch — a security
+          # fix in the standard library — is one line in go.mod. Only building needs it; the
+          # binary runs anywhere.
+          go-version-file: go.mod
           cache: true
 
       - name: gofmt
