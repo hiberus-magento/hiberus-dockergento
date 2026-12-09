@@ -16,10 +16,11 @@ Changelogs include:
 
 ## Versions
 
-- [v2.0.0](v2.0.0.md) - unreleased - The tool stops being a shell script: a Go binary that speaks to Docker through the SDK
-- [v1.7.0](v1.7.0.md) - unreleased - Global proxy, worktree environments, MCP, database templates and agent tooling
-- [v1.6.0](v1.6.0.md) - unreleased - Derived project names, named database copies, mail catcher choice and a first-day admin
-- [v1.5.0](v1.5.0.md) - unreleased - Machine readable output, describe/list/doctor, worktree safety, 14x faster help and terminal manners
+- [v2.0.0](v2.0.0.md) - 2026-12-09 - The tool stops being a shell script: a Go binary that speaks to Docker through the SDK
+- [v1.7.0](v1.7.0.md) - not released, folded into 2.0.0 - Global proxy, worktree environments, MCP, database templates and agent tooling
+- [v1.6.0](v1.6.0.md) - not released, folded into 2.0.0 - Derived project names, named database copies, mail catcher choice and a first-day admin
+- [v1.5.1](v1.5.1.md) - 2026-09-10 - One `/etc/hosts` entry per address family, so the domain works in Firefox
+- [v1.5.0](v1.5.0.md) - 2026-09-08 - Machine readable output, describe/list/doctor, worktree safety, 14x faster help and terminal manners
 - [v1.4.5](v1.4.5.md) - 2026-08-19 - Non-interactive `hm mysql`, OpenSearch 3 JVM flag and project-scoped container lookups
 - [v1.4.4](v1.4.4.md) - 2026-07-29 - Deployer PHP 8.3, MariaDB 12.3, RabbitMQ 4.3 and Nginx 1.30 images
 - [v1.3.0](v1.3.0.md) - 2026-04-02 - Magento 2.4.8 support, security patch backfill, data-driven image config
