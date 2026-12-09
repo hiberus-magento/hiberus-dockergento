@@ -6,7 +6,17 @@
 # install.sh, and this checkout is no longer how it runs. A 1.x `hm update` (a git pull) brings
 # the 2.0 code here, and this file is what the old link then reaches: it says where hm went.
 #
-checkout="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Reached through the link /usr/local/bin/hm, so the link is followed to this file first: its own
+# directory, not the link's, is the checkout. readlink without -f, which older macOS lacks.
+self="${BASH_SOURCE[0]}"
+while [ -L "$self" ]; do
+    target="$(readlink "$self")"
+    case "$target" in
+        /*) self="$target" ;;
+        *) self="$(dirname "$self")/$target" ;;
+    esac
+done
+checkout="$(cd "$(dirname "$self")/.." && pwd)"
 
 cat >&2 <<MESSAGE
 hm 2.0 is out, and it is a single binary: it no longer runs from this git checkout ($checkout).

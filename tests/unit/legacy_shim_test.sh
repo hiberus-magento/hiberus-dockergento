@@ -30,4 +30,14 @@ test_case "both are marked as the migration shim, which the installer reads"
 assert_contains "$(cat "$ROOT/bin/run")" "hm-migration-shim"
 assert_contains "$(cat "$ROOT/generate_completion.sh")" "hm-migration-shim"
 
+# Run the way a 1.x installation runs it: through the link /usr/local/bin/hm. The checkout it
+# names, in the command that goes back to 1.x, is the one the link points into
+LINKS="$(mktemp -d)"
+ln -s "$ROOT/bin/run" "$LINKS/hm"
+OUT=$("$LINKS/hm" --version 2>&1)
+
+test_case "through a link, bin/run names its own checkout, not the link's directory"
+assert_contains "$OUT" "git -C \"$ROOT\" checkout 1.5.1"
+rm -rf "$LINKS"
+
 echo "RESULT $HM_TESTS_RUN $HM_TESTS_FAILED"
