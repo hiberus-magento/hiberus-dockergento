@@ -6,8 +6,8 @@ The tool is an **abstraction layer over Docker Compose and the Docker daemon**, 
 
 | Adapter | What it does | How |
 |---|---|---|
-| `adapters/composelib` | Project lifecycle: `up`, `up --build`, `stop`, `down`, `logs`, `exec`, the services of a project | Compose as a Go library (`github.com/docker/compose/v2`), with the project's compose files |
-| `adapters/dockerd` | The daemon: reachability, containers and their labels, exec and copy, one-off containers (masquerade, relays), volumes, networks | The Docker API (`github.com/docker/docker`) |
+| `adapters/composelib` | Project lifecycle: `up`, `up --build`, `stop`, `down`, `logs`, `exec`, the services of a project | Compose as a Go library (`github.com/docker/compose/v5`, the version the Docker CLI ships), with the project's compose files |
+| `adapters/dockerd` | The daemon: reachability, containers and their labels, exec and copy, one-off containers (masquerade, relays), volumes, networks | The Docker API, through the Moby client SDK (`github.com/moby/moby/client`, the one the Docker CLI and Compose use) |
 | `adapters/composecfg` | Loading and validating the Compose configuration | `compose-go` |
 | `adapters/composecli` | `hm docker-compose <args>` only: a passthrough to the Compose CLI with the project's files | `os/exec` — the one documented subprocess of Compose |
 | `adapters/traefik` | What the global proxy (`hm proxy`) is actually routing | Traefik's own API |

@@ -111,7 +111,7 @@ Commands MUST abstract Docker complexity from users:
   implementation details.
 - Platform differences (macOS vs Linux) are transparent to users.
 - Service versions are chosen automatically from the Magento version.
-- Compose is used as a library (`adapters/composelib`, on `github.com/docker/compose/v2`) and the
+- Compose is used as a library (`adapters/composelib`, on `github.com/docker/compose/v5`) and the
   daemon through the Docker API (`adapters/dockerd`). The binary MUST NOT shell out to the
   `docker` or `docker compose` CLI, with two documented exceptions: `adapters/composecli`, the
   passthrough behind `hm docker-compose`, and the Compose version probe in `adapters/toolinfo`.
