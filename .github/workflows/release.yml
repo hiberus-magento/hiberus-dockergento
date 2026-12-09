@@ -45,7 +45,7 @@ jobs:
       - uses: actions/setup-go@v7
         if: steps.guard.outputs.go == 'true'
         with:
-          go-version: "1.25"
+          go-version: "1.26"
           # No cache: a tag run can only restore caches of its own ref or of the default branch,
           # so every tag missed and saved ~1 GB nobody read again, filling the 10 GB quota
           cache: false
@@ -89,7 +89,7 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          go-version: "1.25"
+          go-version: "1.26"
           # setup-go caches by default; off for the same reason as in the test job
           cache: false
 

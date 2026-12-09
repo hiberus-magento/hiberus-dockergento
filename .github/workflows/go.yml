@@ -50,9 +50,9 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          # 1.25 because the Docker SDK's dependency graph asks for it (otel and grpc-gateway
-          # declare it). Only building needs it; the binary runs anywhere.
-          go-version: "1.25"
+          # 1.26 because go.mod asks for it (OpenTelemetry 1.47 declares it) and because 1.25 no
+          # longer receives security fixes. Only building needs it; the binary runs anywhere.
+          go-version: "1.26"
           cache: true
 
       - name: gofmt
