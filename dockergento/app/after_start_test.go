@@ -225,7 +225,7 @@ func TestWithoutUsermodAndWithoutApkItStops(t *testing.T) {
 	log := []string{}
 	orchestration := &orchestrator{log: &log, exits: map[string]int{
 		"type usermod >/dev/null 2>&1": 1,
-		"type apk /dev/null 2>&1":      1,
+		"type apk >/dev/null 2>&1":     1,
 	}}
 	operator := linuxOperator(&log, orchestration, "33", "33", nil)
 
@@ -240,7 +240,7 @@ func TestWithoutUsermodAndWithoutApkItStops(t *testing.T) {
 		"wait 5s",
 		captureEntry("nginx-1", "sh", "-c", "getent passwd app | cut -f3 -d:"),
 		execEntry("root", "nginx", "sh", "-c", "type usermod >/dev/null 2>&1"),
-		execEntry("root", "nginx", "sh", "-c", "type apk /dev/null 2>&1"),
+		execEntry("root", "nginx", "sh", "-c", "type apk >/dev/null 2>&1"),
 	}
 
 	if diff := cmp.Diff(want, log); diff != "" {
@@ -262,7 +262,7 @@ func TestOnAlpineShadowIsInstalledFirst(t *testing.T) {
 		captureEntry("nginx-1", "sh", "-c", "getent passwd app | cut -f3 -d:"),
 		execEntry("root", "nginx", "sh", "-c", "type usermod >/dev/null 2>&1"),
 		execEntry("root", "nginx", "sh", "-c", "type groupmod >/dev/null 2>&1"),
-		execEntry("root", "nginx", "sh", "-c", "type apk /dev/null 2>&1"),
+		execEntry("root", "nginx", "sh", "-c", "type apk >/dev/null 2>&1"),
 		execEntry("root", "nginx", "sh", "-c", "apk add --no-cache shadow"),
 		execEntry("root", "nginx", "sh", "-c", "usermod -u 1000 -o app"),
 	}

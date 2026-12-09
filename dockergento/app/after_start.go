@@ -173,8 +173,10 @@ func (o Operator) prepareToChangeIds(project core.Project, files core.ComposeFil
 		return nil
 	}
 
-	// "type apk /dev/null", without the redirection: the shell's own test, kept byte for byte
-	hasApk, err := o.succeedsAsRoot(project, files, service, "type apk /dev/null 2>&1")
+	// With the redirection the shell's own test lacked: "type apk /dev/null" also looks up a
+	// command called /dev/null, which busybox's sh does not find, so on Alpine — the one place
+	// this asks — it always answered no and shadow was never installed
+	hasApk, err := o.succeedsAsRoot(project, files, service, "type apk >/dev/null 2>&1")
 	if err != nil {
 		return err
 	}
