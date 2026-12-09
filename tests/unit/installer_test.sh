@@ -1178,6 +1178,40 @@ assert_equals "0" "$STATUS"
 assert_contains "$OUT" "of the git-clone installation with the binary"
 assert_contains "$OUT" "The 1.x installation at $HOME/hm is no longer used"
 
+# A 2.x clone carries bin/run as the migration shim (what a 1.x `hm update` lands on): that file
+# alone does not make the clone a 1.x installation, so a contributor's build is not told to delete it
+new_case source-checkout-with-shim
+publish 2.0.0
+api_releases 2.0.0
+mkdir -p "$HOME/hm/bin"
+printf '#!/bin/sh\necho "hm 2.0.0-dev"\n' >"$HOME/hm/bin/hm"
+cp "$HM_TEST_PROJECT_ROOT/bin/run" "$HOME/hm/bin/run"
+chmod +x "$HOME/hm/bin/hm" "$HOME/hm/bin/run"
+git -C "$HOME/hm" init -q
+ln -s "$HOME/hm/bin/hm" "$HM_SYSTEM_BIN/hm"
+run_install
+
+test_case "a link to bin/hm of a 2.x clone whose bin/run is the migration shim is a source build"
+assert_equals "0" "$STATUS"
+assert_not_contains "$OUT" "The 1.x installation at"
+assert_not_contains "$OUT" "rm -rf $HOME/hm"
+
+# A 1.x installation that `hm update` moved onto 2.0: the checkout has the shim and no console/,
+# and the link still names bin/run, which is what marks it as 1.x
+new_case legacy-pulled-onto-2x
+publish 2.0.0
+api_releases 2.0.0
+mkdir -p "$HOME/hm/bin"
+cp "$HM_TEST_PROJECT_ROOT/bin/run" "$HOME/hm/bin/run"
+chmod +x "$HOME/hm/bin/run"
+git -C "$HOME/hm" init -q
+ln -s "$HOME/hm/bin/run" "$HM_SYSTEM_BIN/hm"
+run_install
+
+test_case "a link to bin/run of a checkout already pulled onto 2.0 is still the 1.x installation"
+assert_equals "0" "$STATUS"
+assert_contains "$OUT" "The 1.x installation at $HOME/hm is no longer used"
+
 # ------------------------------------------------------------------ how it looks
 new_case styled
 publish 2.0.0

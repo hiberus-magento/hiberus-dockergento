@@ -2,7 +2,7 @@
 
 ### 2.1 Design Pattern: Command Router
 
-The tool implements a **Command Router** pattern. The `cmd/hm` Go binary is the entry point and answers every command: `internal/cli/run.go`'s switch routes each one to its handler. The binary also answers the help (`hm`, `hm --help`, `hm <cmd> --help`) and `--version`/`-v`. What the switch does not know is a project-defined command, `config/hm/commands/<name>.sh`, run by `internal/cli/project_command.go`; any other name is `command_not_found`. There is no Bash entry point: `bin/run` and the `console/` tree were deleted once the binary answered everything. `MIGRATION.md` has the history of the migration.
+The tool implements a **Command Router** pattern. The `cmd/hm` Go binary is the entry point and answers every command: `internal/cli/run.go`'s switch routes each one to its handler. The binary also answers the help (`hm`, `hm --help`, `hm <cmd> --help`) and `--version`/`-v`. What the switch does not know is a project-defined command, `config/hm/commands/<name>.sh`, run by `internal/cli/project_command.go`; any other name is `command_not_found`. There is no Bash entry point: the `console/` tree was deleted once the binary answered everything, and `bin/run`, 1.x's entry point, is now only a migration shim that tells a 1.x installation pulled onto 2.0 how to install the binary (with `generate_completion.sh` at the root, which 1.x's `hm update` runs after its pull). `MIGRATION.md` has the history of the migration.
 
 ### 2.2 Execution Flow
 

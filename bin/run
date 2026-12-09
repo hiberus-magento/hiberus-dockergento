@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+#
+# hm-migration-shim
+#
+# hm 1.x was this git checkout, run through this file. hm 2 is a single binary, installed by
+# install.sh, and this checkout is no longer how it runs. A 1.x `hm update` (a git pull) brings
+# the 2.0 code here, and this file is what the old link then reaches: it says where hm went.
+#
+checkout="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+cat >&2 <<MESSAGE
+hm 2.0 is out, and it is a single binary: it no longer runs from this git checkout ($checkout).
+Your 'hm update' brought the 2.0 code here, which the 1.x launcher cannot run.
+
+Install hm 2.0 (your projects and settings are kept):
+  curl -fsSL https://raw.githubusercontent.com/hiberus-magento/hiberus-dockergento/main/install.sh | bash
+
+Or go back to 1.x for now:
+  git -C "$checkout" checkout 1.5.1
+MESSAGE
+
+exit 1

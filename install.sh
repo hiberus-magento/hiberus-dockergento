@@ -509,7 +509,13 @@ is_hm2() {
 # link names bin/run, 1.x's entry point, or the checkout still has bin/run or console/. A 2.x
 # source checkout — a contributor's clone, linked to the bin/hm built in it — is not one.
 is_legacy() {
-    [[ "$(readlink "$1")" == */bin/run ]] || [ -e "$2/bin/run" ] || [ -d "$2/console" ]
+    [[ "$(readlink "$1")" == */bin/run ]] || has_launcher "$2" || [ -d "$2/console" ]
+}
+
+# has_launcher <checkout>: whether the checkout has 1.x's own bin/run. A 2.x checkout has one too,
+# the migration shim a 1.x `hm update` lands on, and that one is no sign of a 1.x installation.
+has_launcher() {
+    [ -e "$1/bin/run" ] && ! grep -q 'hm-migration-shim' "$1/bin/run" 2>/dev/null
 }
 
 # checkout_of <link>: the git checkout a link points into, <checkout>/bin/run or <checkout>/bin/hm:
@@ -999,7 +1005,7 @@ choose_target() {
     fi
 
     # A 1.x checkout at ~/hm gets the notice even when its link was elsewhere or already gone
-    if [ -z "$LEGACY_CHECKOUT" ] && [ -d "$HOME/hm/.git" ] && { [ -e "$HOME/hm/bin/run" ] || [ -d "$HOME/hm/console" ]; }; then
+    if [ -z "$LEGACY_CHECKOUT" ] && [ -d "$HOME/hm/.git" ] && { has_launcher "$HOME/hm" || [ -d "$HOME/hm/console" ]; }; then
         LEGACY_CHECKOUT="$HOME/hm"
     fi
 }

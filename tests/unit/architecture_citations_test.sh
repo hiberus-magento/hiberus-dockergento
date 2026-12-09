@@ -12,8 +12,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
 
 ROOT="$COMMAND_BIN_DIR"
 
-# Cited on purpose as deleted: these must stay gone, not come back
-RETIRED="bin/run console/ console/hm-completion.bash"
+# Cited on purpose as deleted: these must stay gone, not come back. bin/run is not one of them: it
+# came back as the migration shim a 1.x installation lands on after its `hm update`
+RETIRED="console/ console/hm-completion.bash"
 
 # The first segments that make a quoted path one of this repository's. Everything else with a
 # slash is a path inside a Magento project or a container (`config/docker/properties.json`,
@@ -165,9 +166,9 @@ reported=$(check_citations "$FIXTURE" | sed 's/^fixture.md: //' | tr '\n' ' ')
 assert_equals "internal/cli/vanished.go dockergento/adapters/vanished dockergento/nothing* vanished.go VANISHED.md vanishedHelper core.VanishedRefusal Engine.Vanish ExitVanished Vanish() " "$reported"
 
 test_case "and a deleted path cited as deleted is reported when it comes back"
-mkdir -p "$FIXTURE/root/bin" && touch "$FIXTURE/root/bin/run"
-assert_equals "fixture.md: bin/run (cited as deleted, but it is there)" \
-    "$(printf 'Gone: `bin/run`.\n' > "$FIXTURE/fixture.md" && ROOT="$FIXTURE/root" check_citations "$FIXTURE")"
+mkdir -p "$FIXTURE/root/console" && touch "$FIXTURE/root/console/hm-completion.bash"
+assert_equals "fixture.md: console/hm-completion.bash (cited as deleted, but it is there)" \
+    "$(printf 'Gone: `console/hm-completion.bash`.\n' > "$FIXTURE/fixture.md" && ROOT="$FIXTURE/root" check_citations "$FIXTURE")"
 
 # ---------------------------------------------------------------- and the documents are true
 
