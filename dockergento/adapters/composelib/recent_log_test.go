@@ -83,7 +83,7 @@ func (d *fakeDaemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // onFakeDaemon points the Docker client at daemon, with a configuration directory of its own so
 // that nothing of this machine's — a context, credentials — is read.
-func onFakeDaemon(t *testing.T, daemon *fakeDaemon) (core.Project, core.ComposeFiles) {
+func onFakeDaemon(t *testing.T, daemon http.Handler) (core.Project, core.ComposeFiles) {
 	t.Helper()
 
 	server := httptest.NewServer(daemon)
