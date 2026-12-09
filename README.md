@@ -40,14 +40,6 @@ You need macOS or Linux and Docker with the Compose v2 plugin
 curl -fsSL https://raw.githubusercontent.com/hiberus-magento/hiberus-dockergento/main/install.sh | bash
 ```
 
-> [!NOTE]
-> Until 2.0.0 is released, `install.sh` is only on the `release/2.0.0` branch and every 2.x
-> release is a candidate, which the installer takes only with `--pre`:
->
-> ```bash
-> curl -fsSL https://raw.githubusercontent.com/hiberus-magento/hiberus-dockergento/release/2.0.0/install.sh | bash -s -- --pre
-> ```
-
 **2. Dockerize** your project, from its directory:
 
 ```bash

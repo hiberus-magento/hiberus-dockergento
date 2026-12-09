@@ -26,13 +26,6 @@ on your PATH. There is no git clone.
 curl -fsSL https://raw.githubusercontent.com/hiberus-magento/hiberus-dockergento/main/install.sh | bash
 ```
 
-> **Until 2.0.0 is released**, `install.sh` is only on the `release/2.0.0` branch (the `main` URL
-> above answers 404) and every 2.x release is a candidate, which the installer takes only with
-> `--pre`:
->
-> ```bash
-> curl -fsSL https://raw.githubusercontent.com/hiberus-magento/hiberus-dockergento/release/2.0.0/install.sh | bash -s -- --pre
-> ```
 
 What it does:
 
@@ -149,6 +142,11 @@ A file called `hm` that is not hm is never overwritten — in the chosen directo
 
 hm 1.x was a git clone at `~/hm`, a link `/usr/local/bin/hm → ~/hm/bin/run`, and a line
 `source ~/hm/console/hm-completion.bash` in `~/.zshrc`, `~/.bashrc` or `~/.bash_profile`.
+
+A 1.x `hm update` is a `git pull` of that clone: once 2.0 is on `main`, it brings the 2.0 code
+there, which the 1.x launcher cannot run. Instead of a broken `hm`, `bin/run` (and the
+`generate_completion.sh` the update runs after its pull) then print how to install hm 2, and how
+to go back to 1.x for now: `git -C ~/hm checkout 1.5.1`.
 
 Run the one-liner. The installer:
 
