@@ -3,6 +3,7 @@ package dockerd
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"net/netip"
 	"strconv"
@@ -57,6 +58,30 @@ func (Relays) Remove(name string, prefix bool) (bool, error) {
 // Start creates and starts a relay, detached, pulling its image first when it is not here — which
 // `docker run` does by itself and the API does not.
 func (Relays) Start(relay core.Relay) error {
+	config := &container.Config{Image: relay.Image, Cmd: relay.Command}
+	host := &container.HostConfig{AutoRemove: relay.AutoRemove}
+
+	// The port and the address are read before the daemon is reached, so a relay that cannot be
+	// published where it asked to be neither pulls its image nor leaves a container behind. Both
+	// used to travel as text for the daemon to reject; the SDK now parses them on this side, and
+	// its MustParsePort would end the process over a port out of range instead of reporting it
+	if relay.HostPort != 0 {
+		port, err := network.ParsePort(strconv.Itoa(relay.ContainerPort) + "/tcp")
+		if err != nil {
+			return fmt.Errorf("the relay's container port: %w", err)
+		}
+
+		address, err := hostIP(relay.HostIP)
+		if err != nil {
+			return err
+		}
+
+		config.ExposedPorts = network.PortSet{port: struct{}{}}
+		host.PortBindings = network.PortMap{port: []network.PortBinding{
+			{HostIP: address, HostPort: strconv.Itoa(relay.HostPort)},
+		}}
+	}
+
 	docker, err := connect()
 	if err != nil {
 		return err
@@ -73,17 +98,6 @@ func (Relays) Start(relay core.Relay) error {
 
 		io.Copy(io.Discard, pulled) //nolint:errcheck
 		pulled.Close()              //nolint:errcheck
-	}
-
-	config := &container.Config{Image: relay.Image, Cmd: relay.Command}
-	host := &container.HostConfig{AutoRemove: relay.AutoRemove}
-
-	if relay.HostPort != 0 {
-		port := network.MustParsePort(strconv.Itoa(relay.ContainerPort) + "/tcp")
-		config.ExposedPorts = network.PortSet{port: struct{}{}}
-		host.PortBindings = network.PortMap{port: []network.PortBinding{
-			{HostIP: hostIP(relay.HostIP), HostPort: strconv.Itoa(relay.HostPort)},
-		}}
 	}
 
 	networks := map[string]*network.EndpointSettings{}
@@ -150,13 +164,21 @@ func (Relays) Wait(name string) error {
 }
 
 // hostIP is the address a published port binds to; empty, as before, is every interface.
-// SPIKE: an address that does not parse also becomes every interface here, where the daemon used
-// to reject it; a real migration should return the parse error instead.
-func hostIP(address string) netip.Addr {
-	parsed, err := netip.ParseAddr(address)
-	if err != nil {
-		return netip.Addr{}
+//
+// The SDK takes a parsed address where it used to take the text and leave the daemon to reject
+// what was not one. Turning a parse failure into the zero address would be the quiet version of
+// that mistake: the zero address is how "every interface" is said, so a relay asked to listen on
+// one address only — the tunnel binds to 127.0.0.1 so nothing else on the network can reach it —
+// would be open to all of them. An address that does not parse is refused instead.
+func hostIP(address string) (netip.Addr, error) {
+	if address == "" {
+		return netip.Addr{}, nil
 	}
 
-	return parsed
+	parsed, err := netip.ParseAddr(address)
+	if err != nil {
+		return netip.Addr{}, fmt.Errorf("the relay's host address is not an IP address: %w", err)
+	}
+
+	return parsed, nil
 }
