@@ -4,6 +4,8 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -88,6 +90,16 @@ func (d *execDaemon) attach(w http.ResponseWriter) {
 	buffered.Write(header)         //nolint:errcheck
 	buffered.WriteString(d.output) //nolint:errcheck
 	buffered.Flush()               //nolint:errcheck
+
+	// Closed the way the daemon closes it: the output side first, which is the end of the
+	// command for the client, then the rest once the client is done with its side. Closing the
+	// whole connection at once, with the client's stdin still unread, answers it with a reset —
+	// "connection reset by peer" instead of the exit code, which is what -race's slower timing
+	// turned up in CI
+	if tcp, ok := conn.(*net.TCPConn); ok {
+		tcp.CloseWrite()              //nolint:errcheck
+		io.Copy(io.Discard, buffered) //nolint:errcheck
+	}
 }
 
 // execOn runs `sh -c test` in the nginx service against daemon and returns what Exec answered and
