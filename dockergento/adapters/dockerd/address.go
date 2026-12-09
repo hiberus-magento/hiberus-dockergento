@@ -48,6 +48,8 @@ func (e Engine) Address(id string) (string, error) {
 
 	for _, name := range names {
 		if endpoint := inspected.Container.NetworkSettings.Networks[name]; endpoint != nil {
+			// The daemon writes a network the container has no address on as "", which the SDK
+			// reads as the zero address — and that one prints as "invalid IP", not as nothing
 			if endpoint.IPAddress.IsValid() {
 				address.WriteString(endpoint.IPAddress.String())
 			}
