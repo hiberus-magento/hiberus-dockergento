@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/docker/docker/api/types/container"
+	"github.com/moby/moby/client"
 
 	"github.com/hiberus-magento/hiberus-dockergento/dockergento/core"
 	"github.com/hiberus-magento/hiberus-dockergento/dockergento/ports"
@@ -61,8 +61,12 @@ func (Files) IntoMetered(id, source, target string, meter ports.CopyMeter) error
 
 	defer read.Close()
 
-	return docker.CopyToContainer(context.Background(), id, target, read,
-		container.CopyToContainerOptions{})
+	_, err = docker.CopyToContainer(context.Background(), id, client.CopyToContainerOptions{
+		DestinationPath: target,
+		Content:         read,
+	})
+
+	return err
 }
 
 // From copies a path out of a container onto this machine.
@@ -84,10 +88,11 @@ func (Files) FromSkipping(id, source, target string, skip []string, meter ports.
 	}
 	defer docker.Close()
 
-	stream, _, err := docker.CopyFromContainer(context.Background(), id, source)
+	copied, err := docker.CopyFromContainer(context.Background(), id, client.CopyFromContainerOptions{SourcePath: source})
 	if err != nil {
 		return err
 	}
+	stream := copied.Content
 	defer stream.Close()
 
 	return unpackSkipping(stream, target, topOf(source), skip, meter)

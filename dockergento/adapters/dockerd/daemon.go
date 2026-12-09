@@ -4,10 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/docker/docker/api/types/filters"
-	"github.com/docker/docker/api/types/image"
-	"github.com/docker/docker/api/types/volume"
-	"github.com/docker/docker/client"
+	"github.com/moby/moby/client"
 
 	"github.com/hiberus-magento/hiberus-dockergento/dockergento/core"
 )
@@ -30,7 +27,7 @@ func (d Daemon) Reachable() bool {
 	ctx, cancel := d.deadline()
 	defer cancel()
 
-	_, err = docker.Ping(ctx)
+	_, err = docker.Ping(ctx, client.PingOptions{})
 
 	return err == nil
 }
@@ -46,15 +43,15 @@ func (d Daemon) Info() (core.DaemonInfo, error) {
 	ctx, cancel := d.deadline()
 	defer cancel()
 
-	info, err := docker.Info(ctx)
+	info, err := docker.Info(ctx, client.InfoOptions{})
 	if err != nil {
 		return core.DaemonInfo{}, err
 	}
 
 	return core.DaemonInfo{
-		MemoryBytes: info.MemTotal,
-		CPUs:        info.NCPU,
-		Runtime:     info.Name,
+		MemoryBytes: info.Info.MemTotal,
+		CPUs:        info.Info.NCPU,
+		Runtime:     info.Info.Name,
 	}, nil
 }
 
@@ -69,19 +66,19 @@ func (d Daemon) Leftovers() (int, int, error) {
 	ctx, cancel := d.deadline()
 	defer cancel()
 
-	volumes, err := docker.VolumeList(ctx, volume.ListOptions{})
+	volumes, err := docker.VolumeList(ctx, client.VolumeListOptions{})
 	if err != nil {
 		return 0, 0, err
 	}
 
-	dangling, err := docker.ImageList(ctx, image.ListOptions{
-		Filters: filters.NewArgs(filters.Arg("dangling", "true")),
+	dangling, err := docker.ImageList(ctx, client.ImageListOptions{
+		Filters: make(client.Filters).Add("dangling", "true"),
 	})
 	if err != nil {
-		return len(volumes.Volumes), 0, nil
+		return len(volumes.Items), 0, nil
 	}
 
-	return len(volumes.Volumes), len(dangling), nil
+	return len(volumes.Items), len(dangling.Items), nil
 }
 
 // ImageAvailability reports whether an image is here and whether it could be pulled.
@@ -99,11 +96,11 @@ func (d Daemon) ImageAvailability(reference string) (bool, bool) {
 	ctx, cancel := d.deadline()
 	defer cancel()
 
-	if _, _, err := docker.ImageInspectWithRaw(ctx, reference); err == nil {
+	if _, err := docker.ImageInspect(ctx, reference); err == nil {
 		return true, true
 	}
 
-	if _, err := docker.DistributionInspect(ctx, reference, ""); err == nil {
+	if _, err := docker.DistributionInspect(ctx, reference, client.DistributionInspectOptions{}); err == nil {
 		return false, true
 	}
 
@@ -131,5 +128,5 @@ func connect() (*client.Client, error) {
 		options = append(options, client.WithHost(host))
 	}
 
-	return client.NewClientWithOpts(options...)
+	return client.New(options...)
 }

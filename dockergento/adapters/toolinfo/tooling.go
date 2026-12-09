@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/client"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/client"
 
 	"github.com/hiberus-magento/hiberus-dockergento/dockergento/adapters/dockerd"
 )
@@ -85,17 +85,17 @@ func (Reader) Xdebug(project string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	containers, err := docker.ContainerList(ctx, container.ListOptions{})
+	containers, err := docker.ContainerList(ctx, client.ContainerListOptions{})
 	if err != nil {
 		return "unknown"
 	}
 
-	id := phpfpmOf(containers, project)
+	id := phpfpmOf(containers.Items, project)
 	if id == "" {
 		return "unknown"
 	}
 
-	created, err := docker.ContainerExecCreate(ctx, id, container.ExecOptions{
+	created, err := docker.ExecCreate(ctx, id, client.ExecCreateOptions{
 		Cmd: []string{"grep", "-q", "^zend_extension",
 			"/usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini"},
 		AttachStdout: true,
@@ -105,13 +105,13 @@ func (Reader) Xdebug(project string) string {
 		return "unknown"
 	}
 
-	attached, err := docker.ContainerExecAttach(ctx, created.ID, container.ExecStartOptions{})
+	attached, err := docker.ExecAttach(ctx, created.ID, client.ExecAttachOptions{})
 	if err != nil {
 		return "unknown"
 	}
 	attached.Close()
 
-	inspected, err := docker.ContainerExecInspect(ctx, created.ID)
+	inspected, err := docker.ExecInspect(ctx, created.ID, client.ExecInspectOptions{})
 	if err != nil {
 		return "unknown"
 	}
@@ -153,7 +153,7 @@ func connect() (*client.Client, error) {
 		options = append(options, client.WithHost(host))
 	}
 
-	return client.NewClientWithOpts(options...)
+	return client.New(options...)
 }
 
 // State reads whether this copy of the data has been anonymised.
@@ -308,7 +308,7 @@ func (Reader) DockerVersion() string {
 	}
 	defer docker.Close()
 
-	version, err := docker.ServerVersion(context.Background())
+	version, err := docker.ServerVersion(context.Background(), client.ServerVersionOptions{})
 	if err != nil {
 		return ""
 	}

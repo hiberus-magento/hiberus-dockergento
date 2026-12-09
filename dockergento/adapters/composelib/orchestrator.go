@@ -1,6 +1,6 @@
 // Package composelib runs Compose as a library.
 //
-// Not as a subprocess: `github.com/docker/compose/v2` exposes the same engine the `docker compose`
+// Not as a subprocess: `github.com/docker/compose/v5` exposes the same engine the `docker compose`
 // command drives, and calling it here means the tool no longer starts a process, re-reads the
 // files Compose already read once, and reads back a terminal to find out what happened.
 //
@@ -29,12 +29,11 @@ import (
 	"github.com/compose-spec/compose-go/v2/types"
 	command "github.com/docker/cli/cli/command"
 	"github.com/docker/cli/cli/flags"
-	"github.com/docker/compose/v2/cmd/formatter"
-	"github.com/docker/compose/v2/pkg/api"
-	"github.com/docker/compose/v2/pkg/compose"
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/filters"
-	"github.com/docker/docker/client"
+	"github.com/docker/compose/v5/cmd/display"
+	"github.com/docker/compose/v5/cmd/formatter"
+	"github.com/docker/compose/v5/pkg/api"
+	"github.com/docker/compose/v5/pkg/compose"
+	"github.com/moby/moby/client"
 
 	"github.com/hiberus-magento/hiberus-dockergento/dockergento/core"
 )
@@ -138,7 +137,7 @@ func (o Orchestrator) Down(project core.Project, files core.ComposeFiles, option
 		Project:       loaded,
 		Volumes:       options.Volumes,
 		RemoveOrphans: options.RemoveOrphans,
-		Images:        options.Images,
+		Images:        api.ImagePruneMode(options.Images),
 	}
 
 	if options.Timeout != nil {
@@ -230,7 +229,14 @@ func (o Orchestrator) RecentLog(ctx context.Context, project core.Project, files
 
 	log := &logLines{}
 
-	err = compose.NewComposeService(docker).Logs(ctx, loaded.Name, log, api.LogOptions{
+	// No event processor: compose v5 defaults to progress.Noop, which is what reading the log
+	// as text wants.
+	composer, err := compose.NewComposeService(docker)
+	if err != nil {
+		return "", err
+	}
+
+	err = composer.Logs(ctx, loaded.Name, log, api.LogOptions{
 		Project:  loaded,
 		Services: []string{service},
 		Tail:     tail,
@@ -244,10 +250,10 @@ func (o Orchestrator) RecentLog(ctx context.Context, project core.Project, files
 // "" when none says: a container with no start time is read whole, as before, rather than not at
 // all. The filters are the ones Compose's own Logs lists the service's containers with.
 func startedAt(ctx context.Context, docker client.APIClient, project, service string) (string, error) {
-	listed, err := docker.ContainerList(ctx, container.ListOptions{Filters: filters.NewArgs(
-		filters.Arg("label", api.ProjectLabel+"="+project),
-		filters.Arg("label", api.ServiceLabel+"="+service),
-		filters.Arg("label", api.OneoffLabel+"=False"),
+	listed, err := docker.ContainerList(ctx, client.ContainerListOptions{Filters: make(client.Filters).Add("label",
+		api.ProjectLabel+"="+project,
+		api.ServiceLabel+"="+service,
+		api.OneoffLabel+"=False",
 	)})
 	if err != nil {
 		return "", err
@@ -255,17 +261,17 @@ func startedAt(ctx context.Context, docker client.APIClient, project, service st
 
 	var earliest time.Time
 
-	for _, summary := range listed {
-		inspected, err := docker.ContainerInspect(ctx, summary.ID)
+	for _, summary := range listed.Items {
+		inspected, err := docker.ContainerInspect(ctx, summary.ID, client.ContainerInspectOptions{})
 		if err != nil {
 			return "", err
 		}
 
-		if inspected.State == nil {
+		if inspected.Container.State == nil {
 			continue
 		}
 
-		started, err := time.Parse(time.RFC3339Nano, inspected.State.StartedAt)
+		started, err := time.Parse(time.RFC3339Nano, inspected.Container.State.StartedAt)
 		if err != nil || started.IsZero() || started.Unix() <= 0 {
 			continue
 		}
@@ -340,7 +346,25 @@ func (o Orchestrator) open(project core.Project, files core.ComposeFiles) (api.C
 		return nil, nil, err
 	}
 
-	return compose.NewComposeService(docker), loaded, nil
+	// Compose v5 no longer renders progress on its own: without an event processor it reports to
+	// progress.Noop, and `up` would print nothing. This is the auto branch of the compose CLI's
+	// selectEventProcessor (cmd/compose/compose.go), which is internal to its command package.
+	service, err := compose.NewComposeService(docker, compose.WithEventProcessor(eventProcessor(docker)))
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return service, loaded, nil
+}
+
+// eventProcessor renders progress to stderr the way `docker compose` does in auto mode: the full
+// terminal display when stderr is a terminal and ANSI is not off, plain lines otherwise.
+func eventProcessor(docker command.Cli) api.EventProcessor {
+	if os.Getenv("COMPOSE_ANSI") != "never" && docker.Err().IsTerminal() {
+		return display.Full(docker.Err(), docker.Err(), false)
+	}
+
+	return display.Plain(docker.Err())
 }
 
 // cli is the Docker CLI Compose runs on, initialised as the `docker` command initialises itself.
@@ -474,7 +498,7 @@ func init() {
 	}
 
 	for _, dependency := range info.Deps {
-		if dependency.Path == "github.com/docker/compose/v2" {
+		if dependency.Path == "github.com/docker/compose/v5" {
 			api.ComposeVersion = strings.TrimPrefix(dependency.Version, "v")
 
 			return

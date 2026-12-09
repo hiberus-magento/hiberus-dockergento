@@ -13,7 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/docker/docker/api/types/container"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/client"
 
 	"github.com/hiberus-magento/hiberus-dockergento/dockergento/core"
 )
@@ -41,14 +42,14 @@ func (e Engine) Containers() ([]core.Container, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
-	listed, err := docker.ContainerList(ctx, container.ListOptions{All: true})
+	listed, err := docker.ContainerList(ctx, client.ContainerListOptions{All: true})
 	if err != nil {
 		return nil, err
 	}
 
-	containers := make([]core.Container, 0, len(listed))
+	containers := make([]core.Container, 0, len(listed.Items))
 
-	for _, item := range listed {
+	for _, item := range listed.Items {
 		published := make([]string, 0, len(item.Ports))
 
 		for _, port := range item.Ports {
@@ -86,8 +87,8 @@ func (e Engine) Containers() ([]core.Container, error) {
 			Name:           name,
 			Published:      published,
 			ID:             item.ID,
-			Running:        item.State == "running",
-			StateName:      item.State,
+			Running:        item.State == container.StateRunning,
+			StateName:      string(item.State),
 			ComposeProject: item.Labels["com.docker.compose.project"],
 			ComposeService: item.Labels["com.docker.compose.service"],
 			Project:        item.Labels["hm.project"],
@@ -117,8 +118,8 @@ func (e Engine) Remove(ids []string) error {
 	defer cancel()
 
 	for _, id := range ids {
-		if err := docker.ContainerRemove(ctx, id,
-			container.RemoveOptions{Force: true, RemoveVolumes: false}); err != nil {
+		if _, err := docker.ContainerRemove(ctx, id,
+			client.ContainerRemoveOptions{Force: true, RemoveVolumes: false}); err != nil {
 			return err
 		}
 	}
@@ -161,7 +162,7 @@ func (e Engine) Stop(ids []string) ([]string, error) {
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
 
-			if err := docker.ContainerStop(ctx, id, container.StopOptions{}); err != nil {
+			if _, err := docker.ContainerStop(ctx, id, client.ContainerStopOptions{}); err != nil {
 				refused[index] = true
 			}
 		}(index, id)

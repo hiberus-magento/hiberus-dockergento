@@ -16,8 +16,8 @@ import (
 // pulls has no build section, and asking to build it would fail.
 func TestBuildingFirstAppliesOnlyToServicesWithABuild(t *testing.T) {
 	loaded := &types.Project{Services: types.Services{
-		"phpfpm": {Name: "phpfpm", Build: &types.BuildConfig{Context: "."}},
-		"nginx":  {Name: "nginx", Image: "nginx:1.25"},
+		"phpfpm": {Name: "phpfpm", WorkloadSpec: types.WorkloadSpec{Build: &types.BuildConfig{Context: "."}}},
+		"nginx":  {Name: "nginx", ContainerSpec: types.ContainerSpec{Image: "nginx:1.25"}},
 	}}
 
 	buildFirst(loaded)

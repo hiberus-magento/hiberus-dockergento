@@ -5,6 +5,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/moby/moby/client"
 )
 
 // Address is where a container can be reached: its address on every network it is attached to,
@@ -26,17 +28,17 @@ func (e Engine) Address(id string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
-	inspected, err := docker.ContainerInspect(ctx, id)
+	inspected, err := docker.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
 	if err != nil {
 		return "", err
 	}
 
-	if inspected.NetworkSettings == nil {
+	if inspected.Container.NetworkSettings == nil {
 		return "", nil
 	}
 
-	names := make([]string, 0, len(inspected.NetworkSettings.Networks))
-	for name := range inspected.NetworkSettings.Networks {
+	names := make([]string, 0, len(inspected.Container.NetworkSettings.Networks))
+	for name := range inspected.Container.NetworkSettings.Networks {
 		names = append(names, name)
 	}
 
@@ -45,8 +47,10 @@ func (e Engine) Address(id string) (string, error) {
 	var address strings.Builder
 
 	for _, name := range names {
-		if endpoint := inspected.NetworkSettings.Networks[name]; endpoint != nil {
-			address.WriteString(endpoint.IPAddress)
+		if endpoint := inspected.Container.NetworkSettings.Networks[name]; endpoint != nil {
+			if endpoint.IPAddress.IsValid() {
+				address.WriteString(endpoint.IPAddress.String())
+			}
 		}
 	}
 
@@ -69,20 +73,20 @@ func (e Engine) Exposed(id string) ([]int, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
-	inspected, err := docker.ContainerInspect(ctx, id)
+	inspected, err := docker.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
 	if err != nil {
 		return nil, err
 	}
 
-	if inspected.Config == nil {
+	if inspected.Container.Config == nil {
 		return nil, nil
 	}
 
-	ports := make([]int, 0, len(inspected.Config.ExposedPorts))
+	ports := make([]int, 0, len(inspected.Container.Config.ExposedPorts))
 
-	for port := range inspected.Config.ExposedPorts {
+	for port := range inspected.Container.Config.ExposedPorts {
 		if port.Proto() == "tcp" {
-			ports = append(ports, port.Int())
+			ports = append(ports, int(port.Num()))
 		}
 	}
 

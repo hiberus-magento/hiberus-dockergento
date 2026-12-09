@@ -5,8 +5,8 @@ import (
 	"io"
 	"time"
 
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/pkg/stdcopy"
+	"github.com/moby/moby/api/pkg/stdcopy"
+	"github.com/moby/moby/client"
 )
 
 // Runner runs a command inside a container and gives back what it said.
@@ -22,8 +22,8 @@ type Runner struct {
 }
 
 // options is the exec every one of these creates, with the output attached.
-func (r Runner) options(command, environment []string) container.ExecOptions {
-	return container.ExecOptions{
+func (r Runner) options(command, environment []string) client.ExecCreateOptions {
+	return client.ExecCreateOptions{
 		User:         r.User,
 		Cmd:          command,
 		Env:          environment,
@@ -48,12 +48,12 @@ func (r Runner) Run(id string, command []string, environment []string, out io.Wr
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
-	created, err := docker.ContainerExecCreate(ctx, id, r.options(command, environment))
+	created, err := docker.ExecCreate(ctx, id, r.options(command, environment))
 	if err != nil {
 		return 0, err
 	}
 
-	attached, err := docker.ContainerExecAttach(ctx, created.ID, container.ExecStartOptions{})
+	attached, err := docker.ExecAttach(ctx, created.ID, client.ExecAttachOptions{})
 	if err != nil {
 		return 0, err
 	}
@@ -65,7 +65,7 @@ func (r Runner) Run(id string, command []string, environment []string, out io.Wr
 		return 0, err
 	}
 
-	inspected, err := docker.ContainerExecInspect(ctx, created.ID)
+	inspected, err := docker.ExecInspect(ctx, created.ID, client.ExecInspectOptions{})
 	if err != nil {
 		return 0, err
 	}
@@ -88,12 +88,12 @@ func (r Runner) Capture(id string, command []string, out, errors io.Writer) (int
 
 	ctx := context.Background()
 
-	created, err := docker.ContainerExecCreate(ctx, id, r.options(command, nil))
+	created, err := docker.ExecCreate(ctx, id, r.options(command, nil))
 	if err != nil {
 		return 0, err
 	}
 
-	attached, err := docker.ContainerExecAttach(ctx, created.ID, container.ExecStartOptions{})
+	attached, err := docker.ExecAttach(ctx, created.ID, client.ExecAttachOptions{})
 	if err != nil {
 		return 0, err
 	}
@@ -103,7 +103,7 @@ func (r Runner) Capture(id string, command []string, out, errors io.Writer) (int
 		return 0, err
 	}
 
-	inspected, err := docker.ContainerExecInspect(ctx, created.ID)
+	inspected, err := docker.ExecInspect(ctx, created.ID, client.ExecInspectOptions{})
 	if err != nil {
 		return 0, err
 	}
@@ -130,12 +130,12 @@ func (r Runner) Feed(id string, command []string, in io.Reader, out io.Writer) (
 	options := r.options(command, nil)
 	options.AttachStdin = true
 
-	created, err := docker.ContainerExecCreate(ctx, id, options)
+	created, err := docker.ExecCreate(ctx, id, options)
 	if err != nil {
 		return 0, err
 	}
 
-	attached, err := docker.ContainerExecAttach(ctx, created.ID, container.ExecStartOptions{})
+	attached, err := docker.ExecAttach(ctx, created.ID, client.ExecAttachOptions{})
 	if err != nil {
 		return 0, err
 	}
@@ -157,7 +157,7 @@ func (r Runner) Feed(id string, command []string, in io.Reader, out io.Writer) (
 		return 0, err
 	}
 
-	inspected, err := docker.ContainerExecInspect(ctx, created.ID)
+	inspected, err := docker.ExecInspect(ctx, created.ID, client.ExecInspectOptions{})
 	if err != nil {
 		return 0, err
 	}

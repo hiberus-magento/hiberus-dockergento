@@ -3,7 +3,7 @@ package dockerd
 import (
 	"context"
 
-	"github.com/docker/docker/api/types/network"
+	"github.com/moby/moby/client"
 )
 
 // Networks are the Docker networks on this machine.
@@ -20,7 +20,7 @@ func (Networks) Exists(name string) bool {
 	}
 	defer docker.Close()
 
-	_, err = docker.NetworkInspect(context.Background(), name, network.InspectOptions{})
+	_, err = docker.NetworkInspect(context.Background(), name, client.NetworkInspectOptions{})
 
 	return err == nil
 }
@@ -41,7 +41,7 @@ func (n Networks) Ensure(name string) error {
 	}
 	defer docker.Close()
 
-	_, err = docker.NetworkCreate(context.Background(), name, network.CreateOptions{})
+	_, err = docker.NetworkCreate(context.Background(), name, client.NetworkCreateOptions{})
 
 	// Two commands creating it at the same moment is not a failure: what was asked for is that it
 	// exists, and it does

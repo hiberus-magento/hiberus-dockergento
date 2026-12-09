@@ -5,9 +5,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/filters"
-	"github.com/docker/docker/api/types/volume"
+	"github.com/moby/moby/client"
 )
 
 // Volumes is the Docker volumes on this machine.
@@ -27,16 +25,16 @@ func (v Volumes) Labelled(label string) ([]map[string]string, error) {
 	ctx, cancel := v.deadline()
 	defer cancel()
 
-	listed, err := docker.VolumeList(ctx, volume.ListOptions{
-		Filters: filters.NewArgs(filters.Arg("label", label)),
+	listed, err := docker.VolumeList(ctx, client.VolumeListOptions{
+		Filters: make(client.Filters).Add("label", label),
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	found := make([]map[string]string, 0, len(listed.Volumes))
+	found := make([]map[string]string, 0, len(listed.Items))
 
-	for _, one := range listed.Volumes {
+	for _, one := range listed.Items {
 		labels := map[string]string{"name": one.Name}
 
 		for key, value := range one.Labels {
@@ -64,13 +62,13 @@ func (v Volumes) Labels(name string) map[string]string {
 	ctx, cancel := v.deadline()
 	defer cancel()
 
-	found, err := docker.VolumeInspect(ctx, name)
+	found, err := docker.VolumeInspect(ctx, name, client.VolumeInspectOptions{})
 	if err != nil {
 		return nil
 	}
 
 	labels := map[string]string{}
-	for key, value := range found.Labels {
+	for key, value := range found.Volume.Labels {
 		labels[key] = value
 	}
 
@@ -87,7 +85,7 @@ func (v Volumes) Create(name string, labels map[string]string) error {
 	ctx, cancel := v.deadline()
 	defer cancel()
 
-	_, err = docker.VolumeCreate(ctx, volume.CreateOptions{Name: name, Labels: labels})
+	_, err = docker.VolumeCreate(ctx, client.VolumeCreateOptions{Name: name, Labels: labels})
 
 	return err
 }
@@ -102,7 +100,9 @@ func (v Volumes) Remove(name string) error {
 	ctx, cancel := v.deadline()
 	defer cancel()
 
-	return docker.VolumeRemove(ctx, name, false)
+	_, err = docker.VolumeRemove(ctx, name, client.VolumeRemoveOptions{})
+
+	return err
 }
 
 // All is every volume on this machine, whether this tool made it or not.
@@ -116,14 +116,14 @@ func (v Volumes) All() ([]string, error) {
 	ctx, cancel := v.deadline()
 	defer cancel()
 
-	listed, err := docker.VolumeList(ctx, volume.ListOptions{})
+	listed, err := docker.VolumeList(ctx, client.VolumeListOptions{})
 	if err != nil {
 		return nil, err
 	}
 
-	names := make([]string, 0, len(listed.Volumes))
+	names := make([]string, 0, len(listed.Items))
 
-	for _, one := range listed.Volumes {
+	for _, one := range listed.Items {
 		names = append(names, one.Name)
 	}
 
@@ -143,17 +143,17 @@ func (v Volumes) Users(name string) ([]string, error) {
 	ctx, cancel := v.deadline()
 	defer cancel()
 
-	listed, err := docker.ContainerList(ctx, container.ListOptions{
+	listed, err := docker.ContainerList(ctx, client.ContainerListOptions{
 		All:     true,
-		Filters: filters.NewArgs(filters.Arg("volume", name)),
+		Filters: make(client.Filters).Add("volume", name),
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	users := make([]string, 0, len(listed))
+	users := make([]string, 0, len(listed.Items))
 
-	for _, one := range listed {
+	for _, one := range listed.Items {
 		if len(one.Names) > 0 {
 			users = append(users, trimSlash(one.Names[0]))
 		}

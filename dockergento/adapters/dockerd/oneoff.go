@@ -6,11 +6,11 @@ import (
 	"os"
 	"strings"
 
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/image"
-	"github.com/docker/docker/api/types/mount"
-	"github.com/docker/docker/api/types/network"
-	"github.com/docker/docker/pkg/stdcopy"
+	"github.com/moby/moby/api/pkg/stdcopy"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/mount"
+	"github.com/moby/moby/api/types/network"
+	"github.com/moby/moby/client"
 
 	"github.com/hiberus-magento/hiberus-dockergento/dockergento/core"
 )
@@ -32,8 +32,8 @@ func (o OneOff) Run(reference string, command []string, attached string, binds [
 	ctx := context.Background()
 
 	// An image that is not here is not an error to report to somebody: it is a pull
-	if _, _, err := docker.ImageInspectWithRaw(ctx, reference); err != nil {
-		pulled, err := docker.ImagePull(ctx, reference, image.PullOptions{})
+	if _, err := docker.ImageInspect(ctx, reference); err != nil {
+		pulled, err := docker.ImagePull(ctx, reference, client.ImagePullOptions{})
 		if err != nil {
 			return 0, err
 		}
@@ -55,12 +55,10 @@ func (o OneOff) Run(reference string, command []string, attached string, binds [
 		networks[attached] = &network.EndpointSettings{}
 	}
 
-	created, err := docker.ContainerCreate(ctx,
-		&container.Config{Image: reference, Cmd: command, Tty: tty,
-			AttachStdout: true, AttachStderr: true},
-		&container.HostConfig{Mounts: mounts, AutoRemove: false},
-		&network.NetworkingConfig{EndpointsConfig: networks},
-		nil, "")
+	created, err := docker.ContainerCreate(ctx, client.ContainerCreateOptions{Config: &container.Config{Image: reference, Cmd: command, Tty: tty,
+		AttachStdout: true, AttachStderr: true},
+		HostConfig:       &container.HostConfig{Mounts: mounts, AutoRemove: false},
+		NetworkingConfig: &network.NetworkingConfig{EndpointsConfig: networks}})
 	if err != nil {
 		return 0, err
 	}
@@ -68,9 +66,9 @@ func (o OneOff) Run(reference string, command []string, attached string, binds [
 	// Removed whatever happens, including when this returns early: a tool that runs for a minute
 	// and leaves a container behind is a tool that fills a machine
 	defer docker.ContainerRemove(ctx, created.ID, //nolint:errcheck
-		container.RemoveOptions{Force: true})
+		client.ContainerRemoveOptions{Force: true})
 
-	logs, err := docker.ContainerAttach(ctx, created.ID, container.AttachOptions{
+	logs, err := docker.ContainerAttach(ctx, created.ID, client.ContainerAttachOptions{
 		Stream: true, Stdout: true, Stderr: true,
 	})
 	if err != nil {
@@ -78,7 +76,7 @@ func (o OneOff) Run(reference string, command []string, attached string, binds [
 	}
 	defer logs.Close()
 
-	if err := docker.ContainerStart(ctx, created.ID, container.StartOptions{}); err != nil {
+	if _, err := docker.ContainerStart(ctx, created.ID, client.ContainerStartOptions{}); err != nil {
 		return 0, err
 	}
 
@@ -93,12 +91,12 @@ func (o OneOff) Run(reference string, command []string, attached string, binds [
 		stdcopy.StdCopy(out, out, logs.Reader) //nolint:errcheck
 	}
 
-	waiting, failed := docker.ContainerWait(ctx, created.ID, container.WaitConditionNotRunning)
+	waited := docker.ContainerWait(ctx, created.ID, client.ContainerWaitOptions{Condition: container.WaitConditionNotRunning})
 
 	select {
-	case err := <-failed:
+	case err := <-waited.Error:
 		return 0, err
-	case status := <-waiting:
+	case status := <-waited.Result:
 		return int(status.StatusCode), nil
 	}
 }
@@ -130,19 +128,18 @@ func (o OneOff) Volumes(reference string, command []string, mounts map[string]st
 		})
 	}
 
-	created, err := docker.ContainerCreate(ctx,
-		&container.Config{Image: reference, Cmd: command, Entrypoint: []string{"/bin/bash"},
-			AttachStdout: true, AttachStderr: true},
-		&container.HostConfig{Mounts: attached},
-		nil, nil, "")
+	created, err := docker.ContainerCreate(ctx, client.ContainerCreateOptions{Config: &container.Config{Image: reference, Cmd: command, Entrypoint: []string{"/bin/bash"},
+		AttachStdout: true, AttachStderr: true},
+		HostConfig: &container.HostConfig{Mounts: attached},
+	})
 	if err != nil {
 		return 0, err
 	}
 
 	defer docker.ContainerRemove(ctx, created.ID, //nolint:errcheck
-		container.RemoveOptions{Force: true})
+		client.ContainerRemoveOptions{Force: true})
 
-	logs, err := docker.ContainerAttach(ctx, created.ID, container.AttachOptions{
+	logs, err := docker.ContainerAttach(ctx, created.ID, client.ContainerAttachOptions{
 		Stream: true, Stdout: true, Stderr: true,
 	})
 	if err != nil {
@@ -150,7 +147,7 @@ func (o OneOff) Volumes(reference string, command []string, mounts map[string]st
 	}
 	defer logs.Close()
 
-	if err := docker.ContainerStart(ctx, created.ID, container.StartOptions{}); err != nil {
+	if _, err := docker.ContainerStart(ctx, created.ID, client.ContainerStartOptions{}); err != nil {
 		return 0, err
 	}
 
@@ -160,12 +157,12 @@ func (o OneOff) Volumes(reference string, command []string, mounts map[string]st
 
 	stdcopy.StdCopy(out, io.Discard, logs.Reader) //nolint:errcheck
 
-	waiting, failed := docker.ContainerWait(ctx, created.ID, container.WaitConditionNotRunning)
+	waited := docker.ContainerWait(ctx, created.ID, client.ContainerWaitOptions{Condition: container.WaitConditionNotRunning})
 
 	select {
-	case err := <-failed:
+	case err := <-waited.Error:
 		return 0, err
-	case status := <-waiting:
+	case status := <-waited.Result:
 		return int(status.StatusCode), nil
 	}
 }

@@ -4,15 +4,14 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"net/netip"
 	"strconv"
 	"time"
 
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/filters"
-	"github.com/docker/docker/api/types/image"
-	"github.com/docker/docker/api/types/network"
-	"github.com/docker/docker/pkg/stdcopy"
-	"github.com/docker/go-connections/nat"
+	"github.com/moby/moby/api/pkg/stdcopy"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/network"
+	"github.com/moby/moby/client"
 
 	"github.com/hiberus-magento/hiberus-dockergento/dockergento/core"
 )
@@ -38,21 +37,21 @@ func (Relays) Remove(name string, prefix bool) (bool, error) {
 		pattern += "$"
 	}
 
-	listed, err := docker.ContainerList(ctx, container.ListOptions{
+	listed, err := docker.ContainerList(ctx, client.ContainerListOptions{
 		All:     true,
-		Filters: filters.NewArgs(filters.Arg("name", pattern)),
+		Filters: make(client.Filters).Add("name", pattern),
 	})
 	if err != nil {
 		return false, err
 	}
 
-	for _, one := range listed {
-		if err := docker.ContainerRemove(ctx, one.ID, container.RemoveOptions{Force: true}); err != nil {
+	for _, one := range listed.Items {
+		if _, err := docker.ContainerRemove(ctx, one.ID, client.ContainerRemoveOptions{Force: true}); err != nil {
 			return true, err
 		}
 	}
 
-	return len(listed) > 0, nil
+	return len(listed.Items) > 0, nil
 }
 
 // Start creates and starts a relay, detached, pulling its image first when it is not here — which
@@ -66,8 +65,8 @@ func (Relays) Start(relay core.Relay) error {
 
 	ctx := context.Background()
 
-	if _, _, err := docker.ImageInspectWithRaw(ctx, relay.Image); err != nil {
-		pulled, err := docker.ImagePull(ctx, relay.Image, image.PullOptions{})
+	if _, err := docker.ImageInspect(ctx, relay.Image); err != nil {
+		pulled, err := docker.ImagePull(ctx, relay.Image, client.ImagePullOptions{})
 		if err != nil {
 			return err
 		}
@@ -80,10 +79,10 @@ func (Relays) Start(relay core.Relay) error {
 	host := &container.HostConfig{AutoRemove: relay.AutoRemove}
 
 	if relay.HostPort != 0 {
-		port := nat.Port(strconv.Itoa(relay.ContainerPort) + "/tcp")
-		config.ExposedPorts = nat.PortSet{port: struct{}{}}
-		host.PortBindings = nat.PortMap{port: []nat.PortBinding{
-			{HostIP: relay.HostIP, HostPort: strconv.Itoa(relay.HostPort)},
+		port := network.MustParsePort(strconv.Itoa(relay.ContainerPort) + "/tcp")
+		config.ExposedPorts = network.PortSet{port: struct{}{}}
+		host.PortBindings = network.PortMap{port: []network.PortBinding{
+			{HostIP: hostIP(relay.HostIP), HostPort: strconv.Itoa(relay.HostPort)},
 		}}
 	}
 
@@ -92,14 +91,14 @@ func (Relays) Start(relay core.Relay) error {
 		networks[relay.Network] = &network.EndpointSettings{}
 	}
 
-	created, err := docker.ContainerCreate(ctx, config, host,
-		&network.NetworkingConfig{EndpointsConfig: networks}, nil, relay.Name)
+	created, err := docker.ContainerCreate(ctx, client.ContainerCreateOptions{Config: config, HostConfig: host, Name: relay.Name,
+		NetworkingConfig: &network.NetworkingConfig{EndpointsConfig: networks}})
 	if err != nil {
 		return err
 	}
 
-	if err := docker.ContainerStart(ctx, created.ID, container.StartOptions{}); err != nil {
-		docker.ContainerRemove(ctx, created.ID, container.RemoveOptions{Force: true}) //nolint:errcheck
+	if _, err := docker.ContainerStart(ctx, created.ID, client.ContainerStartOptions{}); err != nil {
+		docker.ContainerRemove(ctx, created.ID, client.ContainerRemoveOptions{Force: true}) //nolint:errcheck
 
 		return err
 	}
@@ -118,7 +117,7 @@ func (Relays) Logs(name string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	logs, err := docker.ContainerLogs(ctx, name, container.LogsOptions{ShowStdout: true, ShowStderr: true})
+	logs, err := docker.ContainerLogs(ctx, name, client.ContainerLogsOptions{ShowStdout: true, ShowStderr: true})
 	if err != nil {
 		return "", err
 	}
@@ -140,12 +139,24 @@ func (Relays) Wait(name string) error {
 	}
 	defer docker.Close()
 
-	waiting, failed := docker.ContainerWait(context.Background(), name, container.WaitConditionNotRunning)
+	waited := docker.ContainerWait(context.Background(), name, client.ContainerWaitOptions{Condition: container.WaitConditionNotRunning})
 
 	select {
-	case <-failed:
+	case <-waited.Error:
 		return nil
-	case <-waiting:
+	case <-waited.Result:
 		return nil
 	}
+}
+
+// hostIP is the address a published port binds to; empty, as before, is every interface.
+// SPIKE: an address that does not parse also becomes every interface here, where the daemon used
+// to reject it; a real migration should return the parse error instead.
+func hostIP(address string) netip.Addr {
+	parsed, err := netip.ParseAddr(address)
+	if err != nil {
+		return netip.Addr{}
+	}
+
+	return parsed
 }
