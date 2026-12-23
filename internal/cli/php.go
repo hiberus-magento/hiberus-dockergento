@@ -56,8 +56,53 @@ func composer(args []string, stdout, stderr io.Writer, jsonOutput bool) int {
 		return composerMirroringVendor(project, args, stdout, stderr, jsonOutput)
 	}
 
-	return inside(project, append([]string{"composer"}, args...), "",
-		stdout, stderr, jsonOutput, "composer")
+	return composerInside(project, args, stdout, stderr, jsonOutput)
+}
+
+// composerInside runs Composer in the php container, as inside runs anything, with one thing
+// added: when Composer could not resolve the dependencies, it is asked again, without installing
+// anything, whether security advisories are why, and the advisories it names are said with the
+// command that accepts them. Composer's own exit code is what comes back either way.
+//
+// Asked again rather than read as it runs: Composer's output goes straight from the container to
+// the terminal, which is what keeps its colours, progress and width, and nothing in hm sees it
+// pass. The second resolution costs time only when the first already failed.
+func composerInside(project core.Project, args []string, stdout, stderr io.Writer, jsonOutput bool) int {
+	status := inside(project, append([]string{"composer"}, args...), "", stdout, stderr, jsonOutput, "composer")
+
+	// 2 is how Composer ends when the dependencies do not resolve; only the subcommands that
+	// resolve them can be refused for advisories
+	if status != 2 || !writesDependencies(args) {
+		return status
+	}
+
+	if !jsonOutput {
+		fmt.Fprintf(stderr, "\nChecking whether security advisories are why, without installing anything...\n")
+	}
+
+	dryRun := append(append([]string{"sh", "-c", `exec composer "$@" 2>&1`, "composer"}, args...),
+		"--dry-run", "--no-interaction", "--no-scripts", "--no-ansi")
+
+	printed, _, err := newEngine(stdout, stderr, jsonOutput).Capture(project.Root, phpService, dryRun)
+	if err != nil {
+		return status
+	}
+
+	ids, setting := core.BlockedAdvisories(printed)
+	if len(ids) == 0 {
+		return status
+	}
+
+	quoted := make([]string, len(ids))
+	for i, id := range ids {
+		quoted[i] = `"` + id + `"`
+	}
+
+	return failure(stderr, jsonOutput, "composer", status, "insecure_packages",
+		"Composer did not install packages affected by security advisories: "+strings.Join(ids, ", "),
+		fmt.Sprintf("Read them at https://packagist.org/security-advisories/ first. To accept them in this project: "+
+			"%s exec composer config --json --merge %s '[%s]', then repeat %s composer %s",
+			binaryName(), setting, strings.Join(quoted, ", "), binaryName(), strings.Join(args, " ")))
 }
 
 // composerMirroringVendor is Composer on macOS for the four subcommands that write the
@@ -98,8 +143,7 @@ func composerMirroringVendor(project core.Project, args []string,
 		return fail(err)
 	}
 
-	if code := inside(project, append([]string{"composer"}, args...), "",
-		stdout, stderr, jsonOutput, "composer"); code != 0 {
+	if code := composerInside(project, args, stdout, stderr, jsonOutput); code != 0 {
 		return code
 	}
 
