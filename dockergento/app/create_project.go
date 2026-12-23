@@ -87,7 +87,9 @@ func (s Setup) CreateProject(dir string, options core.CreateProjectOptions, inte
 	//
 	// Composer will not create a project in a directory that is not empty, and the working
 	// directory already holds the compose files, so Magento is created somewhere empty and
-	// copied over.
+	// copied over. composer.json is bind mounted on every platform (the whole tree on Linux, the
+	// file itself on macOS), so the copy over already writes it on the host: copying it out again
+	// is refused as path_is_bound.
 	//
 	if err := s.run([][]string{
 		{"start"},
@@ -97,7 +99,6 @@ func (s Setup) CreateProject(dir string, options core.CreateProjectOptions, inte
 			"magento/project-" + edition + "-edition=" + version, "/tmp/magento-new"},
 		{"exec", "sh", "-c", "cp -R /tmp/magento-new/. " + workdir + "/"},
 		{"exec", "rm", "-rf", "/tmp/magento-new"},
-		{"copy-from-container", "composer.json"},
 	}); err != nil {
 		return err
 	}

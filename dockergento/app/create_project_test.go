@@ -151,7 +151,6 @@ func creatingMagento(edition, version, workdir string) [][]string {
 			"magento/project-" + edition + "-edition=" + version, "/tmp/magento-new"},
 		{"exec", "sh", "-c", "cp -R /tmp/magento-new/. " + workdir + "/"},
 		{"exec", "rm", "-rf", "/tmp/magento-new"},
-		{"copy-from-container", "composer.json"},
 	}
 }
 
@@ -326,7 +325,7 @@ func TestTheComposerFilesAreRealFilesBeforeAnythingStarts(t *testing.T) {
 			if atStart == nil {
 				atStart = []string{read("composer.json"), read("composer.lock")}
 			}
-		case "copy-from-container composer.json":
+		case "exec sh -c cp -R /tmp/magento-new/. /var/www/html/":
 			// What copying the template over the working directory leaves on a bind mount
 			os.WriteFile(filepath.Join(magento, "composer.lock"), []byte(`{"packages": []}`), 0o644) //nolint:errcheck
 		case "restart phpfpm":
