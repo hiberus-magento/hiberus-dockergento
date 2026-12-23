@@ -16,6 +16,7 @@ Changelogs include:
 
 ## Versions
 
+- [v2.1.1](v2.1.1.md) - unreleased - `hm create-project` finishes again: composer.json is no longer copied out of its bind mount
 - [v2.1.0](v2.1.0.md) - 2026-12-09 - Docker CLI v29, Compose v5 and the Moby client SDK underneath; no known vulnerabilities
 - [v2.0.1](v2.0.1.md) - 2026-12-09 - Security update: built with Go 1.26 and patched dependencies
 - [v2.0.0](v2.0.0.md) - 2026-12-09 - The tool stops being a shell script: a Go binary that speaks to Docker through the SDK
